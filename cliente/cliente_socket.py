@@ -1,4 +1,3 @@
-
 import socket
 import json
 
@@ -11,8 +10,11 @@ class ClienteSocket:
         self.socket = None
         self.leitor = None
 
+    # Conectar ao servidor
     def conectar(self):
+
         try:
+            self.fechar()
             self.socket = socket.socket(
                 socket.AF_INET,
                 socket.SOCK_STREAM
@@ -28,32 +30,67 @@ class ClienteSocket:
             print("Conectado ao servidor!")
 
         except OSError as erro:
+
             self.fechar()
+
             raise ConnectionError(
                 f"Não foi possível conectar ao servidor: {erro}"
             )
 
+    # Enviar pedido e receber resposta
     def enviar_pedido(self, pedido):
+
         if self.socket is None or self.leitor is None:
-            raise ConnectionError("Cliente não está conectado.")
+            raise ConnectionError(
+                "Cliente não está conectado ao servidor."
+            )
 
-        mensagem = json.dumps(pedido) + "\n"
+        try:
 
-        self.socket.sendall(mensagem.encode("utf-8"))
+            # Transformar o pedido em JSON
+            mensagem = json.dumps(pedido) + "\n"
 
-        resposta = self.leitor.readline()
+            # Enviar mensagem ao servidor
+            self.socket.sendall(
+                mensagem.encode("utf-8")
+            )
 
-        if not resposta:
+            # Receber resposta do servidor
+            resposta = self.leitor.readline()
+
+            if not resposta:
+                self.fechar()
+
+                raise ConnectionError(
+                    "O servidor encerrou a conexão."
+                )
+
+            # Converter resposta JSON para dicionário
+            return json.loads(resposta)
+
+        except (OSError, json.JSONDecodeError) as erro:
+
             self.fechar()
-            raise ConnectionError("Servidor encerrou a conexão.")
 
-        return json.loads(resposta)
-
+            raise ConnectionError(
+                f"Erro na comunicação com o servidor: {erro}"
+            )
+    # Fechar a conexão
     def fechar(self):
-        if self.leitor:
-            self.leitor.close()
+
+        if self.leitor is not None:
+
+            try:
+                self.leitor.close()
+            except OSError:
+                pass
             self.leitor = None
 
-        if self.socket:
-            self.socket.close()
+        if self.socket is not None:
+
+            try:
+                self.socket.close()
+            except OSError:
+                pass
             self.socket = None
+     
